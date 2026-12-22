@@ -1,6 +1,7 @@
 package sk.tuke.gamestudio.service.impl;
 
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.context.annotation.Profile;
 import org.springframework.stereotype.Component;
 import sk.tuke.gamestudio.service.EmailSendService;
 import jakarta.mail.*;
@@ -10,6 +11,7 @@ import sk.tuke.gamestudio.service.exception.EmailException;
 
 import java.util.Properties;
 
+@Profile("server")
 @Component
 public class EmailSendServiceJakarta implements EmailSendService {
     @Value("${mail.from}")
@@ -27,7 +29,7 @@ public class EmailSendServiceJakarta implements EmailSendService {
             message.setFrom(new InternetAddress(fromEmail));
             message.setRecipients(
                     Message.RecipientType.TO,
-                    InternetAddress.parse(toEmail) // give as argument to the function
+                    new InternetAddress[]{new InternetAddress(toEmail, true)}
             );
             String html = String.format("""
                <html>

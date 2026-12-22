@@ -26,7 +26,7 @@ public class ReviewServiceJDBCTest {
         String userName = UUID.randomUUID().toString();
         String password = UUID.randomUUID().toString();
 
-        int userId = userService.createUser(userName, password, UUID.randomUUID() + "@gmail.com ");
+        int userId = userService.createUser(userName, password, UUID.randomUUID() + "@gmail.com");
 
         assertTrue(userService.userExists(userName));
 
@@ -52,7 +52,7 @@ public class ReviewServiceJDBCTest {
         String userName = UUID.randomUUID().toString();
         String password = UUID.randomUUID().toString();
 
-        int userId = userService.createUser(userName, password, UUID.randomUUID() + "@gmail.com ");
+        int userId = userService.createUser(userName, password, UUID.randomUUID() + "@gmail.com");
 
         assertTrue(userService.userExists(userName));
 

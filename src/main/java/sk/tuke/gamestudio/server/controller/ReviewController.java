@@ -5,6 +5,7 @@ import org.springframework.ui.Model;
 import org.springframework.web.bind.annotation.*;
 import sk.tuke.gamestudio.entity.Review;
 import sk.tuke.gamestudio.service.ReviewService;
+import sk.tuke.gamestudio.service.exception.ReviewException;
 import sk.tuke.gamestudio.service.UserService;
 
 import java.time.LocalDateTime;
@@ -63,21 +64,14 @@ public class ReviewController {
         @RequestParam String review
     ) {
         if (session.getCurrentUser() == null) return Map.of("error", "Not logged in");
-        reviewService.addOrUpdateReview(
-                new Review(session.getCurrentUser().getId(), rating, review)
-        );
+        try {
+            reviewService.addOrUpdateReview(
+                    new Review(session.getCurrentUser().getId(), rating, review)
+            );
+        } catch (ReviewException e) {
+            return Map.of("error", e.getMessage());
+        }
         float overall = reviewService.getOverallRating();
         return Map.of("ok", true, "overallRating", overall);
-    }
-
-    @PostMapping("/submit")
-    public String submitReview(
-        @RequestParam int rating,
-        @RequestParam String review
-    ) {
-        reviewService.addOrUpdateReview(
-                new Review(session.getCurrentUser().getId(), rating, review)
-        );
-        return "redirect:/review";
     }
 }

@@ -6,6 +6,7 @@ import org.springframework.web.servlet.config.annotation.InterceptorRegistry;
 import org.springframework.web.servlet.config.annotation.ResourceHandlerRegistry;
 import org.springframework.web.servlet.config.annotation.WebMvcConfigurer;
 import sk.tuke.gamestudio.server.security.RememberMeInterceptor;
+import sk.tuke.gamestudio.server.security.SameOriginInterceptor;
 
 @Configuration
 public class WebConfig implements WebMvcConfigurer {
@@ -19,12 +20,18 @@ public class WebConfig implements WebMvcConfigurer {
                 .addResourceLocations("classpath:/ui/");
     }
 
+    @Autowired(required = false)
+    private SameOriginInterceptor sameOriginInterceptor;
+
     @Override
     public void addInterceptors(InterceptorRegistry registry) {
+        if (sameOriginInterceptor != null) {
+            registry.addInterceptor(sameOriginInterceptor).excludePathPatterns("/api/**");
+        }
         if (rememberMeInterceptor != null) {
             registry.addInterceptor(rememberMeInterceptor)
                     .addPathPatterns("/menu", "/profile", "/profile/**",
-                            "/game/**", "/leaderboard", "/review", "/about");
+                            "/game/**", "/leaderboard", "/review", "/review/**", "/about");
         }
     }
 }

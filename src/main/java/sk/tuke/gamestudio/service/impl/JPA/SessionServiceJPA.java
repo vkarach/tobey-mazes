@@ -64,6 +64,11 @@ public class SessionServiceJPA implements SessionService {
     }
 
     @Override
+    public void deleteSession(int userId) {
+        userSessionRepository.deleteById(userId);
+    }
+
+    @Override
     public boolean sessionTokenExpired(String sessionToken) {
         Optional<UserSession> userSession = userSessionRepository.findBySessionToken(sessionToken);
         if (userSession.isPresent()) {

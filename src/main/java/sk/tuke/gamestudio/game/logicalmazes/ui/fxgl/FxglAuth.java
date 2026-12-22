@@ -81,17 +81,25 @@ public class FxglAuth implements AuthView {
             if (email == null) continue;
 
             Runnable stopSend = showLoading("SENDING CODE");
-            int code = authService.sendOrGetVerificationCodeByEmail(email);
+            boolean sent = authService.initiateEmailVerification(email);
             stopSend.run();
+            if (!sent) {
+                nameError = "Could not send the code, try later";
+                continue;
+            }
 
-            if (!askCode(code, email)) continue;
+            User user = null;
+            String codeError = null;
+            while (user == null) {
+                String code = askCode(email, codeError);
+                if (code == null) break;
 
-            Runnable stopReg = showLoading("REGISTERING");
-            User user = authService.register(name, password, email);
-            authService.expireEmail(email);
-            stopReg.run();
-
-            return user;
+                Runnable stopReg = showLoading("REGISTERING");
+                user = authService.registerWithCode(name, password, email, Integer.parseInt(code));
+                stopReg.run();
+                codeError = "Wrong code";
+            }
+            if (user != null) return user;
         }
     }
 
@@ -123,19 +131,24 @@ public class FxglAuth implements AuthView {
     @Override
     public void changePassword(int userId) {
         Runnable stop = showLoading("SENDING CODE");
-        int code = authService.getOrCreateEmailVerificationCode(userId);
+        boolean sent = authService.initiatePasswordChange(userId);
         stop.run();
 
-        if (!askCode(code, null)) return;
-
         String newPassword = askValidated("NEW PASSWORD", true,
-                v -> validate(v, REGEX_NAME, 3, 16), null);
+                v -> validate(v, REGEX_NAME, 3, 16), sent ? null : "Could not send a new code");
         if (newPassword == null) return;
 
-        Runnable stopChange = showLoading("SAVING");
-        authService.changePassword(userId, newPassword);
-        authService.expireEmailByUserId(userId);
-        stopChange.run();
+        String codeError = null;
+        while (true) {
+            String code = askCode(null, codeError);
+            if (code == null) return;
+
+            Runnable stopChange = showLoading("SAVING");
+            boolean changed = authService.changePasswordWithCode(userId, Integer.parseInt(code), newPassword);
+            stopChange.run();
+            if (changed) return;
+            codeError = "Wrong code";
+        }
     }
 
     private static String validate(String input, String regex, int min, int max) {
@@ -151,14 +164,10 @@ public class FxglAuth implements AuthView {
         return askField(label, null, isPassword, validator, initialError);
     }
 
-    private boolean askCode(int expectedCode, String email) {
+    private String askCode(String email, String initialError) {
         String subtitle = email != null ? "Code sent to " + email : "Code sent to your email";
-        String val = askField("ENTER CODE", subtitle, false, input -> {
-            if (!input.matches(REGEX_CODE)) return "Must be exactly 6 digits";
-            if (Integer.parseInt(input) != expectedCode) return "Wrong code";
-            return null;
-        }, null);
-        return val != null;
+        return askField("ENTER CODE", subtitle, false,
+                input -> input.matches(REGEX_CODE) ? null : "Must be exactly 6 digits", initialError);
     }
 
     private Runnable showLoading(String message) {

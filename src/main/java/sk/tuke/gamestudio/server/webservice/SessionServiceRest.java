@@ -23,11 +23,13 @@ public class SessionServiceRest {
 
     @GetMapping("/{token}/user-id")
     public int getUserIdBySessionToken(@PathVariable("token") String sessionToken) {
+        if (sessionService.sessionTokenExpired(sessionToken)) throw new ResponseStatusException(HttpStatus.UNAUTHORIZED);
         return sessionService.getUserIdBySessionToken(sessionToken);
     }
 
     @PutMapping("/{token}/expire")
     public void updateSessionTokenExpireDate(@PathVariable("token") String sessionToken) {
+        if (sessionService.sessionTokenExpired(sessionToken)) throw new ResponseStatusException(HttpStatus.UNAUTHORIZED);
         sessionService.updateSessionTokenExpireDate(sessionToken);
     }
 
@@ -35,6 +37,12 @@ public class SessionServiceRest {
     public String getSessionTokenByUserId(@PathVariable int userId, Authentication auth) {
         requireOwnership(auth, userId);
         return sessionService.getSessionTokenByUserId(userId);
+    }
+
+    @DeleteMapping("/{userId}/token")
+    public void deleteSession(@PathVariable int userId, Authentication auth) {
+        requireOwnership(auth, userId);
+        sessionService.deleteSession(userId);
     }
 
     private void requireOwnership(Authentication auth, int targetUserId) {

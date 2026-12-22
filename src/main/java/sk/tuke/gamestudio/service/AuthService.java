@@ -13,18 +13,10 @@ public interface AuthService {
     boolean userNameTaken(String userName);
 
     // Registration with server-side email verification
-    void initiateEmailVerification(String email);
+    boolean initiateEmailVerification(String email);
     User registerWithCode(String name, String password, String email, int code);
 
     // Password change with server-side email verification
-    void initiatePasswordChange(int userId);
+    boolean initiatePasswordChange(int userId);
     boolean changePasswordWithCode(int userId, int code, String newPassword);
-
-    // Legacy - server-side only (web controllers)
-    User register(String name, String password, String email);
-    int getOrCreateEmailVerificationCode(int userId);
-    int sendOrGetVerificationCodeByEmail(String email);
-    void changePassword(int userId, String newPassword);
-    void expireEmail(String email);
-    void expireEmailByUserId(int userId);
 }

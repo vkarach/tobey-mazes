@@ -13,6 +13,7 @@ import sk.tuke.gamestudio.game.logicalmazes.core.Player;
 @Scope(value = WebApplicationContext.SCOPE_SESSION, proxyMode = ScopedProxyMode.TARGET_CLASS)
 public class WebGameSession {
     private User currentUser;
+    private String token;
     private Field field;
     private Player player;
     private int targetCount;
@@ -29,8 +30,18 @@ public class WebGameSession {
         return currentUser;
     }
 
-    public void setCurrentUser(User currentUser) {
-        this.currentUser = currentUser;
+    public String getToken() {
+        return token;
+    }
+
+    public void logIn(User user, String token) {
+        this.currentUser = user;
+        this.token = token;
+    }
+
+    public void logOut() {
+        this.currentUser = null;
+        this.token = null;
     }
 
     public Field getField() {

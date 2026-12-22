@@ -96,9 +96,13 @@ public class ConsoleAuth implements AuthView {
             return register();
         }
 
-        authService.initiateEmailVerification(email);
+        boolean sent = authService.initiateEmailVerification(email);
 
         loadAnim.interrupt();
+        if (!sent) {
+            notifier.showError("Could not send the code, try later", x, y);
+            return register();
+        }
         console.clearLine(10, x, y);
 
         console.print("We've sent a verification code to your email.", x, ++y);
@@ -183,8 +187,12 @@ public class ConsoleAuth implements AuthView {
         int x = 20, y = 20;
 
         Thread loadAnim = consoleRenderer.renderAnimation("ui/console/animations/loading.txt", 75, x, y);
-        authService.initiatePasswordChange(userId);
+        boolean sent = authService.initiatePasswordChange(userId);
         loadAnim.interrupt();
+        if (!sent) {
+            notifier.showError("Could not send the code, try later", x, y);
+            return;
+        }
 
         console.print("We've sent a verification code to your email.", x, y++);
         console.print("Enter the code and new password below.", x, y);

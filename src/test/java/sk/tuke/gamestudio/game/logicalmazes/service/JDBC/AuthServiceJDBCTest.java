@@ -3,6 +3,8 @@ package sk.tuke.gamestudio.game.logicalmazes.service.JDBC;
 import org.junit.jupiter.api.Test;
 import sk.tuke.gamestudio.entity.User;
 import sk.tuke.gamestudio.service.AuthService;
+import sk.tuke.gamestudio.service.EmailVerificationService;
+import sk.tuke.gamestudio.service.impl.JDBC.EmailVerificationServiceJDBC;
 import sk.tuke.gamestudio.service.impl.JDBC.SessionServiceJDBC;
 import sk.tuke.gamestudio.service.impl.JDBC.UserServiceJDBC;
 import sk.tuke.gamestudio.service.SessionService;
@@ -17,11 +19,13 @@ public class AuthServiceJDBCTest {
     private final AuthService authService;
     private final UserService userService;
     private final SessionService sessionService;
+    private final EmailVerificationService emailVerificationService;
 
     public AuthServiceJDBCTest() {
         this.userService = new UserServiceJDBC();
         this.sessionService = new SessionServiceJDBC();
-        this.authService = new AuthServiceImpl(userService,sessionService, null, null);
+        this.emailVerificationService = new EmailVerificationServiceJDBC();
+        this.authService = new AuthServiceImpl(userService, sessionService, null, emailVerificationService);
     }
 
     @Test
@@ -29,7 +33,7 @@ public class AuthServiceJDBCTest {
         String userName = UUID.randomUUID().toString();
         String password = UUID.randomUUID().toString();
 
-        User user = authService.register(userName, password, UUID.randomUUID() + "@gmail.com");
+        User user = register(userName, password);
 
         assertTrue(userService.userExists(userName));
 
@@ -50,7 +54,7 @@ public class AuthServiceJDBCTest {
         String userName = UUID.randomUUID().toString();
         String password = UUID.randomUUID().toString();
 
-        User registeredUser = authService.register(userName, password, UUID.randomUUID() + "@gmail.com");
+        User registeredUser = register(userName, password);
 
         assertTrue(userService.userExists(userName));
 
@@ -72,7 +76,7 @@ public class AuthServiceJDBCTest {
         String userName = UUID.randomUUID().toString();
         String password = UUID.randomUUID().toString();
 
-        int userId = userService.createUser(userName, password, UUID.randomUUID() + "@gmail.com ");
+        int userId = userService.createUser(userName, password, UUID.randomUUID() + "@gmail.com");
 
         String sessionToken = sessionService.createSession(userId);
 
@@ -98,7 +102,7 @@ public class AuthServiceJDBCTest {
         String userName = UUID.randomUUID().toString();
         String password = UUID.randomUUID().toString();
 
-        int userId = userService.createUser(userName, password, UUID.randomUUID() + "@gmail.com ");
+        int userId = userService.createUser(userName, password, UUID.randomUUID() + "@gmail.com");
 
         assertTrue(userService.userExists(userName));
 
@@ -118,7 +122,7 @@ public class AuthServiceJDBCTest {
         String userName = UUID.randomUUID().toString();
         String password = UUID.randomUUID().toString();
 
-        int userId = userService.createUser(userName, password, UUID.randomUUID() + "@gmail.com ");
+        int userId = userService.createUser(userName, password, UUID.randomUUID() + "@gmail.com");
 
         assertTrue(userService.userExists(userName));
 
@@ -142,7 +146,7 @@ public class AuthServiceJDBCTest {
         String userName = UUID.randomUUID().toString();
         String password = UUID.randomUUID().toString();
 
-        int userId = userService.createUser(userName, password, UUID.randomUUID() + "@gmail.com ");
+        int userId = userService.createUser(userName, password, UUID.randomUUID() + "@gmail.com");
 
         assertTrue(userService.userExists(userName));
 
@@ -163,5 +167,31 @@ public class AuthServiceJDBCTest {
 
         authService.deleteSession();
         userService.deleteUserByName(userName);
+    }
+
+    @Test
+    public void changePasswordRevokesTheOldSessionTest() {
+        String userName = UUID.randomUUID().toString();
+        String email = UUID.randomUUID() + "@gmail.com";
+        int userId = userService.createUser(userName, "unused", email);
+        authService.updateSession(userId);
+        String oldToken = sessionService.getSessionTokenByUserId(userId);
+        emailVerificationService.saveEmailVerificationCode(email, 123456);
+
+        assertFalse(authService.changePasswordWithCode(userId, 654321, "newPassword"));
+        assertTrue(authService.changePasswordWithCode(userId, 123456, "newPassword"));
+
+        assertTrue(sessionService.sessionTokenExpired(oldToken));
+        assertNotNull(authService.login(userName, "newPassword"));
+
+        authService.deleteSession();
+        assertNull(sessionService.getSessionTokenByUserId(userId));
+        userService.deleteUserByName(userName);
+    }
+
+    private User register(String userName, String password) {
+        String email = UUID.randomUUID() + "@gmail.com";
+        emailVerificationService.saveEmailVerificationCode(email, 123456);
+        return authService.registerWithCode(userName, password, email, 123456);
     }
 }

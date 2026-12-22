@@ -6,6 +6,7 @@ import org.springframework.web.bind.annotation.*;
 import org.springframework.web.server.ResponseStatusException;
 import sk.tuke.gamestudio.entity.Review;
 import sk.tuke.gamestudio.service.ReviewService;
+import sk.tuke.gamestudio.service.exception.ReviewException;
 
 import java.util.List;
 
@@ -26,7 +27,11 @@ public class ReviewServiceRest {
     ) {
         int tokenUserId = (Integer) auth.getPrincipal();
         if (tokenUserId != userId) throw new ResponseStatusException(HttpStatus.FORBIDDEN);
-        reviewService.addOrUpdateReview(review);
+        try {
+            reviewService.addOrUpdateReview(new Review(userId, review.getRating(), review.getComment()));
+        } catch (ReviewException e) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, e.getMessage());
+        }
     }
 
     @GetMapping("/{userId}/review")

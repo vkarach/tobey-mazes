@@ -1,16 +1,20 @@
 package sk.tuke.gamestudio.server.controller;
 
+import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
-import org.mindrot.jbcrypt.BCrypt;
+import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
 import org.springframework.web.bind.annotation.*;
 import sk.tuke.gamestudio.entity.User;
 import sk.tuke.gamestudio.game.logicalmazes.core.Level;
+import sk.tuke.gamestudio.server.account.AccountException;
+import sk.tuke.gamestudio.server.account.AccountService;
+import sk.tuke.gamestudio.server.account.AccountSession;
 import sk.tuke.gamestudio.server.security.RememberMeInterceptor;
-import sk.tuke.gamestudio.service.*;
+import sk.tuke.gamestudio.service.BestResultService;
+import sk.tuke.gamestudio.service.UserService;
 
-import java.security.SecureRandom;
 import java.util.Map;
 
 @Controller
@@ -19,24 +23,18 @@ public class ProfileController {
     private final WebGameSession session;
     private final UserService userService;
     private final BestResultService bestResultService;
-    private final EmailVerificationService emailVerificationService;
-    private final EmailSendService emailSendService;
-    private final SessionService sessionService;
+    private final AccountService accountService;
 
     public ProfileController(
             WebGameSession session,
             UserService userService,
             BestResultService bestResultService,
-            EmailVerificationService emailVerificationService,
-            EmailSendService emailSendService,
-            SessionService sessionService
+            AccountService accountService
     ) {
         this.session = session;
         this.userService = userService;
         this.bestResultService = bestResultService;
-        this.emailVerificationService = emailVerificationService;
-        this.emailSendService = emailSendService;
-        this.sessionService = sessionService;
+        this.accountService = accountService;
     }
 
     @GetMapping
@@ -54,18 +52,13 @@ public class ProfileController {
         return "profile";
     }
 
-    // AJAX endpoints
     @PostMapping("/login/ajax")
     @ResponseBody
     public Map<String, Object> loginAjax(@RequestParam String username,
                                           @RequestParam String password,
+                                          HttpServletRequest request,
                                           HttpServletResponse response) {
-        Integer userId = userService.getUserIdByName(username);
-        if (userId == null) return Map.of("error", "User not found");
-        if (!BCrypt.checkpw(password, userService.getPasswordByUserId(userId)))
-            return Map.of("error", "Wrong password");
-        session.setCurrentUser(new User(userId, username));
-        setRememberCookie(userId, response);
+        startSession(accountService.login(username, password, request.getRemoteAddr()), request, response);
         return Map.of("ok", true);
     }
 
@@ -74,13 +67,11 @@ public class ProfileController {
     public Map<String, Object> registerAjax(
             @RequestParam String username,
             @RequestParam String password,
-            @RequestParam String email
+            @RequestParam String email,
+            HttpServletRequest request
     ) {
-        if (userService.userExists(username)) return Map.of("error", "Name already taken");
-        if (userService.emailExists(email))   return Map.of("error", "Email already taken");
-        int code = generateCode();
-        emailVerificationService.saveEmailVerificationCode(email, code);
-        emailSendService.sendCode(email, code);
+        accountService.checkRegistration(username, password, email, request.getRemoteAddr());
+        accountService.sendRegistrationCode(email, request.getRemoteAddr());
         return Map.of("ok", true);
     }
 
@@ -90,68 +81,64 @@ public class ProfileController {
             @RequestParam String username,
             @RequestParam String password,
             @RequestParam String email,
-            @RequestParam int userCode,
+            @RequestParam String userCode,
+            HttpServletRequest request,
             HttpServletResponse response
     ) {
-        Integer code = emailVerificationService.getCodeByEmail(email);
-        if (code == null || code != userCode) return Map.of("error", "Wrong code");
-        emailVerificationService.expireEmail(email);
-        String hash = BCrypt.hashpw(password, BCrypt.gensalt());
-        int userId = userService.createUser(username, hash, email);
-        session.setCurrentUser(new User(userId, username));
-        setRememberCookie(userId, response);
+        startSession(
+                accountService.register(username, password, email, userCode, request.getRemoteAddr()),
+                request, response
+        );
         return Map.of("ok", true);
     }
 
     @PostMapping("/change-password/request")
     @ResponseBody
-    public Map<String, Object> changePasswordRequest() {
-        User user = session.getCurrentUser();
-        if (user == null) return Map.of("error", "Not logged in");
-        String email = userService.getEmailByUserId(user.getId());
-        if (emailVerificationService.getCodeByEmail(email) == null) {
-            int code = generateCode();
-            emailVerificationService.saveEmailVerificationCode(email, code);
-            emailSendService.sendCode(email, code);
-        }
+    public Map<String, Object> changePasswordRequest(HttpServletRequest request) {
+        accountService.sendPasswordChangeCode(requireUser().getId(), request.getRemoteAddr());
         return Map.of("ok", true);
     }
 
     @PostMapping("/change-password/ajax")
     @ResponseBody
-    public Map<String, Object> changePasswordAjax(@RequestParam int userCode, @RequestParam String newPassword) {
-        User user = session.getCurrentUser();
-        if (user == null) return Map.of("error", "Not logged in");
-        String email = userService.getEmailByUserId(user.getId());
-        Integer code = emailVerificationService.getCodeByEmail(email);
-        if (code == null || code != userCode) return Map.of("error", "Wrong code");
-        emailVerificationService.expireEmail(email);
-        userService.changePassword(user.getId(), BCrypt.hashpw(newPassword, BCrypt.gensalt()));
+    public Map<String, Object> changePasswordAjax(
+            @RequestParam String userCode,
+            @RequestParam String newPassword,
+            HttpServletRequest request,
+            HttpServletResponse response
+    ) {
+        User user = requireUser();
+        String token = accountService.changePassword(user.getId(), userCode, newPassword);
+        startSession(new AccountSession(user, token), request, response);
         return Map.of("ok", true);
     }
 
     @PostMapping("/logout")
     @ResponseBody
     public Map<String, Object> logout(HttpServletResponse response) {
-        session.setCurrentUser(null);
+        User user = session.getCurrentUser();
+        if (user != null) accountService.logout(user.getId());
+        session.logOut();
         RememberMeInterceptor.clearCookie(response);
         return Map.of("ok", true);
     }
 
-    private void setRememberCookie(int userId, HttpServletResponse response) {
-        String existing = sessionService.getSessionTokenByUserId(userId);
-        String token;
-        if (existing != null && !sessionService.sessionTokenExpired(existing)) {
-            sessionService.updateSessionTokenExpireDate(existing);
-            token = existing;
-        } else {
-            token = sessionService.createSession(userId);
-        }
-        RememberMeInterceptor.setCookie(response, token);
+    @ExceptionHandler(AccountException.class)
+    @ResponseBody
+    public Map<String, Object> handle(AccountException e) {
+        return Map.of("error", e.getMessage());
     }
 
-    private int generateCode() {
-        SecureRandom random = new SecureRandom();
-        return 100000 + random.nextInt(900000);
+    private User requireUser() {
+        User user = session.getCurrentUser();
+        if (user == null) throw new AccountException(HttpStatus.UNAUTHORIZED, "Not logged in");
+        return user;
+    }
+
+    private void startSession(AccountSession account, HttpServletRequest request, HttpServletResponse response) {
+        request.getSession();
+        request.changeSessionId();
+        session.logIn(account.user(), account.token());
+        RememberMeInterceptor.setCookie(response, account.token());
     }
 }

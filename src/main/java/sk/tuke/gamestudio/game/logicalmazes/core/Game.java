@@ -32,15 +32,12 @@ public class Game {
             MenuView menuView,
             LevelManager levelManager,
             AuthService authService,
-            LevelService levelService,
             AuthView authView) {
         this.menuView = menuView;
         this.levelManager = levelManager;
         this.authService = authService;
         this.authView = authView;
 
-
-        levelService.syncLevelsFromEnum(Level.class);
 
         this.currentUser = authService.getUserBySessionToken();
         backgroundLoop.loop();

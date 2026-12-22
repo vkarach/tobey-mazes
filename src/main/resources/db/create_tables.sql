@@ -5,7 +5,7 @@ CREATE TABLE IF NOT EXISTS users (
     email         VARCHAR(60) NOT NULL UNIQUE,
     added_at      TIMESTAMP    NOT NULL DEFAULT CURRENT_TIMESTAMP,
 
-    CHECK (email ~* '^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\\.[a-zA-Z]{2,}$')
+    CHECK (email ~* '^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$')
 );
 
 CREATE TABLE IF NOT EXISTS user_sessions (

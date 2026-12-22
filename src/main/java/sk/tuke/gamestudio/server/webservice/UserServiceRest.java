@@ -1,20 +1,24 @@
 package sk.tuke.gamestudio.server.webservice;
 
+import jakarta.servlet.http.HttpServletRequest;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.server.ResponseStatusException;
+import sk.tuke.gamestudio.server.account.AccountException;
+import sk.tuke.gamestudio.server.account.AccountService;
 import sk.tuke.gamestudio.service.UserService;
-
-import java.util.Map;
 
 @RestController
 @RequestMapping("/api/users")
 public class UserServiceRest {
     private final UserService userService;
+    private final AccountService accountService;
 
-    public UserServiceRest(UserService userService) {
+    public UserServiceRest(UserService userService, AccountService accountService) {
         this.userService = userService;
+        this.accountService = accountService;
     }
 
     private void requireOwnership(Authentication auth, int targetUserId) {
@@ -25,22 +29,15 @@ public class UserServiceRest {
     }
 
     @GetMapping("/name/{name}/exists")
-    public boolean userExists(@PathVariable("name") String userName) {
+    public boolean userExists(@PathVariable("name") String userName, HttpServletRequest request) {
+       accountService.requireLookupQuota(request.getRemoteAddr());
        return userService.userExists(userName);
     }
 
     @GetMapping("/email/{email}/exists")
-    public boolean emailExists(@PathVariable String email) {
+    public boolean emailExists(@PathVariable String email, HttpServletRequest request) {
+       accountService.requireLookupQuota(request.getRemoteAddr());
        return userService.emailExists(email);
-    }
-
-    @PostMapping("/create")
-    public int createUser(@RequestBody Map<String, String> body) {
-        return userService.createUser(
-                body.get("userName"),
-                body.get("password"),
-                body.get("email")
-        );
     }
 
     @DeleteMapping("/{name}")
@@ -61,20 +58,14 @@ public class UserServiceRest {
         return userService.getUserNameById(userId);
     }
 
-    @GetMapping("/{userId}/password")
-    String getPasswordByUserId(@PathVariable int userId) {
-        return userService.getPasswordByUserId(userId);
-    }
-
     @GetMapping("/{userId}/email")
     String getEmailByUserId(@PathVariable int userId, Authentication auth) {
         requireOwnership(auth, userId);
         return userService.getEmailByUserId(userId);
     }
 
-    @PostMapping("/{userId}/password/change")
-    void changePassword(@PathVariable int userId, @RequestBody Map<String, String> body, Authentication auth) {
-        requireOwnership(auth, userId);
-        userService.changePassword(userId, body.get("newPassword"));
+    @ExceptionHandler(AccountException.class)
+    ResponseEntity<Void> handle(AccountException e) {
+        return ResponseEntity.status(e.getStatus()).build();
     }
 }

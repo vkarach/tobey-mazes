@@ -60,6 +60,16 @@ public class SessionServiceRestClientTest extends BaseRestClientTest {
     }
 
     @Test
+    void deleteSessionTest() {
+        mockServer.expect(requestTo(BASE_URL + "/api/sessions/1/token"))
+                .andExpect(method(HttpMethod.DELETE))
+                .andRespond(withSuccess());
+
+        assertDoesNotThrow(() -> sessionService.deleteSession(1));
+        mockServer.verify();
+    }
+
+    @Test
     void sessionTokenExpiredTrueTest() {
         mockServer.expect(requestTo(BASE_URL + "/api/sessions/abc-token/expired"))
                 .andExpect(method(HttpMethod.GET))

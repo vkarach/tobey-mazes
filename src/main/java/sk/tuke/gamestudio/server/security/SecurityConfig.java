@@ -28,18 +28,14 @@ public class SecurityConfig {
                 .authorizeHttpRequests(auth -> auth
                         // user mutations
                         .requestMatchers(HttpMethod.DELETE, "/api/users/**").authenticated()
-                        .requestMatchers(HttpMethod.POST,   "/api/users/*/password/change").authenticated()
                         .requestMatchers(HttpMethod.PUT,    "/api/users/*/levels/**").authenticated()
                         .requestMatchers(HttpMethod.PUT,    "/api/users/*/review").authenticated()
-                        .requestMatchers(HttpMethod.GET,    "/api/users/*/password").authenticated()
                         .requestMatchers(HttpMethod.GET,    "/api/users/*/email").authenticated()
-
-                        // email codes never exposed externally
-                        .requestMatchers("/api/emails/**").authenticated()
 
                         // session tokens by userId
                         .requestMatchers(HttpMethod.POST, "/api/sessions/*/token").authenticated()
                         .requestMatchers(HttpMethod.GET,  "/api/sessions/*/token").authenticated()
+                        .requestMatchers(HttpMethod.DELETE, "/api/sessions/*/token").authenticated()
 
                         // password change flow
                         .requestMatchers(HttpMethod.POST, "/api/auth/send-password-change-code").authenticated()

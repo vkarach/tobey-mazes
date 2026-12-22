@@ -2,8 +2,12 @@ package sk.tuke.gamestudio.service.impl;
 
 import org.mindrot.jbcrypt.BCrypt;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.context.annotation.Profile;
+import org.jspecify.annotations.Nullable;
 import org.springframework.stereotype.Component;
 import org.springframework.web.client.HttpClientErrorException;
+import org.springframework.web.client.RestClientException;
+import org.springframework.web.client.RestClientResponseException;
 import org.springframework.web.client.RestTemplate;
 import sk.tuke.gamestudio.config.RestClientConfig;
 import sk.tuke.gamestudio.entity.User;
@@ -17,6 +21,7 @@ import java.nio.file.Paths;
 import java.util.Map;
 import java.security.SecureRandom;
 
+@Profile({"console", "fxgl"})
 @Component
 public class AuthServiceImpl implements AuthService {
     private final UserService userService;
@@ -24,7 +29,7 @@ public class AuthServiceImpl implements AuthService {
     private final EmailSendService emailSendService;
     private final EmailVerificationService emailVerificationService;
 
-    // null on server profile - RestTemplate bean exists only on console/fxgl
+    // null only in tests that use the JDBC services directly
     @Autowired(required = false)
     private RestTemplate restTemplate;
 
@@ -34,8 +39,8 @@ public class AuthServiceImpl implements AuthService {
     public AuthServiceImpl(
             UserService userService,
             SessionService sessionService,
-            EmailSendService emailSendService,
-            EmailVerificationService emailVerificationService
+            @Nullable EmailSendService emailSendService,
+            @Nullable EmailVerificationService emailVerificationService
     ) {
         this.userService = userService;
         this.emailSendService = emailSendService;
@@ -86,22 +91,11 @@ public class AuthServiceImpl implements AuthService {
 
     public void updateSession(int userId) {
         String sessionToken = sessionService.getSessionTokenByUserId(userId);
-        if (sessionToken == null) {
+        if (sessionToken == null || sessionService.sessionTokenExpired(sessionToken)) {
             sessionToken = sessionService.createSession(userId);
         }
         sessionService.updateSessionTokenExpireDate(sessionToken);
         saveSession(sessionToken);
-    }
-
-    public User register(String name, String password, String email) {
-        if (userService.userExists(name)) {
-            return null;
-        }
-
-        int userId = userService.createUser(name, stringToHash(password), email);
-        updateSession(userId);
-
-        return new User(userId, name);
     }
 
     public User login(String name, String password) {
@@ -128,7 +122,7 @@ public class AuthServiceImpl implements AuthService {
             int userId = sessionService.getUserIdBySessionToken(token);
             return new User(userId, name);
         }
-        catch (HttpClientErrorException.Unauthorized e) {
+        catch (HttpClientErrorException e) {
             return null;
         }
     }
@@ -137,6 +131,7 @@ public class AuthServiceImpl implements AuthService {
         String baseDir = System.getProperty("user.home");
         Path sessionDir = Paths.get(baseDir, ".logicalmaze");
         Path sessionFile = sessionDir.resolve("session.token");
+        revokeSession(sessionFile);
         try {
             Files.deleteIfExists(sessionFile);
         }
@@ -144,6 +139,20 @@ public class AuthServiceImpl implements AuthService {
             throw new RuntimeException(e);
         }
     }
+
+    private void revokeSession(Path sessionFile) {
+        try {
+            String token = Files.readString(sessionFile).strip();
+            if (sessionService.sessionTokenExpired(token)) return;
+            sessionService.deleteSession(sessionService.getUserIdBySessionToken(token));
+        }
+        catch (NoSuchFileException | RestClientException ignored) {
+        }
+        catch (IOException e) {
+            throw new RuntimeException(e);
+        }
+    }
+
     private int generateCode() {
         SecureRandom random = new SecureRandom();
         return 100000 + random.nextInt(900000);
@@ -163,14 +172,20 @@ public class AuthServiceImpl implements AuthService {
         return code;
     }
 
-    public void initiateEmailVerification(String email) {
-        if (restTemplate != null) {
-            restTemplate.postForObject(
-                    restClientConfig.getBaseUrl() + "/api/auth/send-email-code",
-                    Map.of("email", email), Void.class
-            );
-        } else {
+    public boolean initiateEmailVerification(String email) {
+        if (restTemplate == null) {
             getOrCreateVerificationCodeByEmail(email);
+            return true;
+        }
+        return requestCode("/api/auth/send-email-code", Map.of("email", email));
+    }
+
+    private boolean requestCode(String path, Map<String, String> body) {
+        try {
+            restTemplate.postForObject(restClientConfig.getBaseUrl() + path, body, Void.class);
+            return true;
+        } catch (RestClientResponseException e) {
+            return false;
         }
     }
 
@@ -198,27 +213,24 @@ public class AuthServiceImpl implements AuthService {
         return new User(userId, name);
     }
 
-    public void initiatePasswordChange(int userId) {
-        if (restTemplate != null) {
-            restTemplate.postForObject(
-                restClientConfig.getBaseUrl() + "/api/auth/send-password-change-code",
-                null, Void.class
-            );
+    public boolean initiatePasswordChange(int userId) {
+        if (restTemplate == null) {
+            getOrCreateVerificationCodeByEmail(userService.getEmailByUserId(userId));
+            return true;
         }
-        else {
-            String email = userService.getEmailByUserId(userId);
-            getOrCreateVerificationCodeByEmail(email);
-        }
+        return requestCode("/api/auth/send-password-change-code", Map.of());
     }
 
     public boolean changePasswordWithCode(int userId, int code, String newPassword) {
         if (restTemplate != null) {
             try {
-                restTemplate.postForObject(
+                String token = restTemplate.postForObject(
                         restClientConfig.getBaseUrl() + "/api/auth/change-password-with-code",
-                        Map.of("code", String.valueOf(code), "newPassword", stringToHash(newPassword)),
-                        Void.class
+                        Map.of("code", String.valueOf(code), "newPassword", newPassword),
+                        String.class
                 );
+                if (token == null) return false;
+                saveSession(token);
                 return true;
             } catch (HttpClientErrorException e) {
                 return false;
@@ -229,27 +241,9 @@ public class AuthServiceImpl implements AuthService {
         if (storedCode == null || storedCode != code) return false;
         emailVerificationService.expireEmail(email);
         userService.changePassword(userId, stringToHash(newPassword));
+        sessionService.deleteSession(userId);
+        updateSession(userId);
         return true;
-    }
-
-    // legacy - used only by web controllers (server-mode)
-
-    public int getOrCreateEmailVerificationCode(int userId) {
-        String email = userService.getEmailByUserId(userId);
-        return getOrCreateVerificationCodeByEmail(email);
-    }
-
-    public int sendOrGetVerificationCodeByEmail(String email) {
-        return getOrCreateVerificationCodeByEmail(email);
-    }
-
-    public void expireEmail(String email) {
-        emailVerificationService.expireEmail(email);
-    }
-
-    public void expireEmailByUserId(int userId) {
-        String email = userService.getEmailByUserId(userId);
-        emailVerificationService.expireEmail(email);
     }
 
     public boolean emailTaken(String email) {
@@ -258,10 +252,6 @@ public class AuthServiceImpl implements AuthService {
 
     public boolean userNameTaken(String userName) {
         return userService.userExists(userName);
-    }
-
-    public void changePassword(int userId, String newPassword) {
-        userService.changePassword(userId, stringToHash(newPassword));
     }
 
     private String stringToHash(String password) {

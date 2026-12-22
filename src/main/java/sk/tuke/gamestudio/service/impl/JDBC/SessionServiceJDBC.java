@@ -8,7 +8,12 @@ import java.util.UUID;
 
 public class SessionServiceJDBC implements SessionService {
     public static final String INSERT_SESSION =
-            "INSERT INTO user_sessions (user_id, session_token) VALUES (?, ?)";
+            "INSERT INTO user_sessions (user_id, session_token) VALUES (?, ?) " +
+                    "ON CONFLICT (user_id) DO UPDATE SET session_token = EXCLUDED.session_token, " +
+                    "created_at = CURRENT_TIMESTAMP, expire_at = CURRENT_TIMESTAMP";
+
+    public static final String DELETE_SESSION =
+            "DELETE FROM user_sessions WHERE user_id = ?";
 
     public static final String SELECT_USER_ID_BY_SESSION_TOKEN =
             "SELECT user_id FROM user_sessions WHERE session_token = ?";
@@ -59,7 +64,7 @@ public class SessionServiceJDBC implements SessionService {
         catch (SQLException e) {
             throw new UserException("Problem finding user", e);
         }
-        throw new UserException("Can not get user id by session token" + sessionToken);
+        throw new UserException("Can not get user id by session token");
     }
 
     @Override
@@ -93,6 +98,20 @@ public class SessionServiceJDBC implements SessionService {
             throw new UserException("Problem finding user", e);
         }
         return null;
+    }
+
+    @Override
+    public void deleteSession(int userId) {
+        try (
+                Connection connection = ConnectionManager.getConnection();
+                PreparedStatement statement = connection.prepareStatement(DELETE_SESSION)
+        ) {
+            statement.setInt(1, userId);
+            statement.executeUpdate();
+        }
+        catch (SQLException e) {
+            throw new UserException("Problem deleting session", e);
+        }
     }
 
     @Override

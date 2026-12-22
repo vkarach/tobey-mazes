@@ -50,6 +50,14 @@ public class SessionServiceRestClient implements SessionService {
     }
 
     @Override
+    public void deleteSession(int userId) {
+        String url = String.format(
+                "%s/%d/token", baseUrl, userId
+        );
+        restTemplate.delete(url);
+    }
+
+    @Override
     public boolean sessionTokenExpired(String sessionToken) {
         String url = String.format(
                 "%s/%s/expired", baseUrl, sessionToken

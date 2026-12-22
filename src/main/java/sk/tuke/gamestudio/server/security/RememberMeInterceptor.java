@@ -4,6 +4,8 @@ import jakarta.servlet.http.Cookie;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import org.springframework.context.annotation.Profile;
+import org.springframework.http.HttpHeaders;
+import org.springframework.http.ResponseCookie;
 import org.springframework.stereotype.Component;
 import org.springframework.web.servlet.HandlerInterceptor;
 import sk.tuke.gamestudio.entity.User;
@@ -32,7 +34,10 @@ public class RememberMeInterceptor implements HandlerInterceptor {
 
     @Override
     public boolean preHandle(HttpServletRequest request, HttpServletResponse response, Object handler) {
-        if (webSession.getCurrentUser() != null) return true;
+        if (webSession.getCurrentUser() != null) {
+            if (!sessionService.sessionTokenExpired(webSession.getToken())) return true;
+            webSession.logOut();
+        }
 
         String token = extractToken(request);
         if (token == null) return true;
@@ -48,7 +53,7 @@ public class RememberMeInterceptor implements HandlerInterceptor {
                 clearCookie(response);
                 return true;
             }
-            webSession.setCurrentUser(new User(userId, userName));
+            webSession.logIn(new User(userId, userName), token);
             sessionService.updateSessionTokenExpireDate(token);
         } catch (Exception e) {
             clearCookie(response);
@@ -66,18 +71,21 @@ public class RememberMeInterceptor implements HandlerInterceptor {
     }
 
     public static void setCookie(HttpServletResponse response, String token) {
-        Cookie cookie = new Cookie(COOKIE_NAME, token);
-        cookie.setPath("/");
-        cookie.setHttpOnly(true);
-        cookie.setMaxAge(COOKIE_MAX_AGE);
-        response.addCookie(cookie);
+        writeCookie(response, token, COOKIE_MAX_AGE);
     }
 
     public static void clearCookie(HttpServletResponse response) {
-        Cookie cookie = new Cookie(COOKIE_NAME, "");
-        cookie.setPath("/");
-        cookie.setHttpOnly(true);
-        cookie.setMaxAge(0);
-        response.addCookie(cookie);
+        writeCookie(response, "", 0);
+    }
+
+    private static void writeCookie(HttpServletResponse response, String value, int maxAge) {
+        ResponseCookie cookie = ResponseCookie.from(COOKIE_NAME, value)
+                .path("/")
+                .httpOnly(true)
+                .secure(true)
+                .sameSite("Lax")
+                .maxAge(maxAge)
+                .build();
+        response.addHeader(HttpHeaders.SET_COOKIE, cookie.toString());
     }
 }

@@ -50,14 +50,8 @@ public class UserServiceRestClientTest extends BaseRestClientTest {
     }
 
     @Test
-    void createUserTest() {
-        mockServer.expect(requestTo(BASE_URL + "/api/users/create"))
-                .andExpect(method(HttpMethod.POST))
-                .andRespond(withSuccess("42", MediaType.APPLICATION_JSON));
-
-        int id = userService.createUser("john", "pass", "j@mail.com");
-        assertEquals(42, id);
-        mockServer.verify();
+    void createUserIsServerOnlyTest() {
+        assertThrows(UnsupportedOperationException.class, () -> userService.createUser("john", "pass", "j@mail.com"));
     }
 
     @Test
@@ -91,13 +85,8 @@ public class UserServiceRestClientTest extends BaseRestClientTest {
     }
 
     @Test
-    void getPasswordByUserIdTest() {
-        mockServer.expect(requestTo(BASE_URL + "/api/users/5/password"))
-                .andExpect(method(HttpMethod.GET))
-                .andRespond(withSuccess("secret", MediaType.TEXT_PLAIN));
-
-        assertEquals("secret", userService.getPasswordByUserId(5));
-        mockServer.verify();
+    void getPasswordByUserIdIsServerOnlyTest() {
+        assertThrows(UnsupportedOperationException.class, () -> userService.getPasswordByUserId(5));
     }
 
     @Test
@@ -111,12 +100,7 @@ public class UserServiceRestClientTest extends BaseRestClientTest {
     }
 
     @Test
-    void changePasswordTest() {
-        mockServer.expect(requestTo(BASE_URL + "/api/users/5/password/change"))
-                .andExpect(method(HttpMethod.POST))
-                .andRespond(withSuccess());
-
-        assertDoesNotThrow(() -> userService.changePassword(5, "newPass"));
-        mockServer.verify();
+    void changePasswordIsServerOnlyTest() {
+        assertThrows(UnsupportedOperationException.class, () -> userService.changePassword(5, "newPass"));
     }
 }

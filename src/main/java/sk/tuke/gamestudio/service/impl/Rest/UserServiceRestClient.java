@@ -6,8 +6,6 @@ import org.springframework.web.client.RestTemplate;
 import sk.tuke.gamestudio.config.RestClientConfig;
 import sk.tuke.gamestudio.service.UserService;
 
-import java.util.HashMap;
-import java.util.Map;
 
 @Profile({"console", "fxgl"})
 @Service
@@ -46,19 +44,7 @@ public class UserServiceRestClient implements UserService {
 
     @Override
     public int createUser(String userName, String password, String email) {
-        String url = String.format(
-                "%s/create", baseUrl
-        );
-        Map<String, String> body = new HashMap<>();
-        body.put("userName", userName);
-        body.put("password", password);
-        body.put("email", email);
-
-        Integer id = restTemplate.postForObject(url, body, Integer.class);
-        if (id == null) {
-            throw new RuntimeException("User creation failed");
-        }
-        return id;
+        throw new UnsupportedOperationException("Accounts are created by the server");
     }
 
     @Override
@@ -87,10 +73,7 @@ public class UserServiceRestClient implements UserService {
 
     @Override
     public String getPasswordByUserId(int userId) {
-        String url = String.format(
-                "%s/%d/password", baseUrl, userId
-        );
-        return restTemplate.getForObject(url, String.class);
+        throw new UnsupportedOperationException("Password hashes stay on the server");
     }
 
     @Override
@@ -103,11 +86,6 @@ public class UserServiceRestClient implements UserService {
 
     @Override
     public void changePassword(int userId, String newPassword) {
-        String url = String.format(
-                "%s/%d/password/change", baseUrl, userId
-        );
-        Map<String, String> body = new HashMap<>();
-        body.put("newPassword", newPassword);
-        restTemplate.postForObject(url, body, Void.class);
+        throw new UnsupportedOperationException("Passwords are changed by the server");
     }
 }

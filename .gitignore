@@ -1,4 +1,5 @@
 src/main/resources/application.properties
+/config/
 *.iml
 *.log
 .claude
