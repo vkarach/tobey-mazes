@@ -4,6 +4,13 @@
     font-display: block;
 }
 
+@font-face {
+    font-family: 'Figtree';
+    src: url('/fonts/figtree-latin-wght-normal.woff2') format('woff2');
+    font-weight: 300 900;
+    font-display: swap;
+}
+
 :root {
     --gold:        #F5C518;
     --gold-dim:    rgba(245, 197, 24, 0.5);
@@ -529,6 +536,18 @@ body {
     font-size: 9px;
     color: rgba(245, 197, 24, 0.35);
     letter-spacing: 0.06em;
+}
+
+.footer-legal {
+    display: flex;
+    gap: 24px;
+}
+
+.footer-legal a {
+    font-family: var(--pixel);
+    font-size: 10px;
+    color: var(--gold);
+    text-underline-offset: 6px;
 }
 
 .footer-back {

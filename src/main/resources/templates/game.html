@@ -14,7 +14,7 @@
   <link rel="stylesheet" th:href="@{/css/base.css}">
   <link rel="stylesheet" th:href="@{/css/game.css}">
   <th:block th:replace="~{fragments/head :: favicon}"></th:block>
-  <script type="module" src="https://unpkg.com/@hotwired/turbo@8/dist/turbo.es2017-esm.js"></script>
+  <script type="module" th:src="@{/js/vendor/turbo-8.0.23.js}"></script>
   <script th:src="@{/js/scale.js}"></script>
 </head>
 <body class="on-game nav-no-anim kb-mode" th:attr="data-user-id=${currentUserId}">

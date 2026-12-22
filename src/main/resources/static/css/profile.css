@@ -154,6 +154,11 @@ input[type="number"] { -moz-appearance: textfield; }
     text-shadow: 1px 1px 0 #000;
     text-align: center;
 }
+.modal-legal {
+    max-width: 240px;
+    line-height: 1.8;
+}
+.modal-legal a { color: #F5C518; }
 .success-hint { color: #7fff7f; }
 
 .modal-error {

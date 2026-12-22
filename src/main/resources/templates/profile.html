@@ -15,7 +15,7 @@
     <link rel="stylesheet" th:href="@{/css/base.css}">
     <link rel="stylesheet" th:href="@{/css/profile.css}">
     <th:block th:replace="~{fragments/head :: favicon}"></th:block>
-    <script type="module" src="https://unpkg.com/@hotwired/turbo@8/dist/turbo.es2017-esm.js"></script>
+    <script type="module" th:src="@{/js/vendor/turbo-8.0.23.js}"></script>
     <script th:src="@{/js/scale.js}"></script>
 </head>
 <body class="on-profile nav-no-anim kb-mode">
@@ -129,6 +129,9 @@
                     <input class="pixel-input" type="text"     id="reg-username" placeholder="username"/>
                     <input class="pixel-input" type="password" id="reg-password" placeholder="password"/>
                     <input class="pixel-input" type="email"    id="reg-email"    placeholder="email"/>
+                    <p class="modal-hint modal-legal">By registering you accept the
+                        <a href="https://vkarach.com/terms/" target="_blank" rel="noopener">terms</a> and
+                        <a href="https://vkarach.com/privacy/" target="_blank" rel="noopener">privacy policy</a></p>
                     <button class="confirm-btn" onclick="submitRegister()">CONFIRM</button>
                 </div>
 
